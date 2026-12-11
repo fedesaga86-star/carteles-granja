@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#B3141B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="La Granja">
+<title>La Granja de Emma</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --rojo:#B3141B; --rojoO:#8E0E14; --oro:#D4A645; --crema:#F8F0E1; --papel:#FFFDF8; --linea:#E9DDC5; --tinta:#3A2418; --gris:#7A6A5C; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--rojo); color:var(--tinta); font-family:'Barlow',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  [hidden] { display:none !important; }
+
+  /* Pantalla de inicio (rojo con el logo) */
+  .portada { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+    background:radial-gradient(circle at 50% 38%, #C8202A 0%, var(--rojo) 45%, var(--rojoO) 100%); color:#FFF6E5; z-index:5;
+    padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); transition:opacity .35s; }
+  .portada.fuera { opacity:0; pointer-events:none; }
+  .portada img { width:156px; height:156px; filter:drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+  .portada.cargando img { animation:latido 1.6s ease-in-out infinite; }
+  @keyframes latido { 0%,100% { transform:scale(1); } 50% { transform:scale(1.05); } }
+  .marca { font-family:'Barlow Condensed',sans-serif; font-weight:800; font-size:34px; letter-spacing:1px; text-transform:uppercase; line-height:1; text-align:center; }
+  .linea { width:64px; height:4px; border-radius:2px; background:var(--oro); }
+  .sub { font-size:17px; color:#F6DDBA; text-align:center; min-height:22px; }
+
+  /* Configuración */
+  .config { width:100%; max-width:380px; display:grid; gap:12px; margin-top:6px; }
+  .opcion { display:flex; align-items:center; justify-content:space-between; width:100%; border:0; border-radius:14px; padding:18px 20px;
+    background:var(--papel); color:var(--tinta); font:800 24px 'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.6px; cursor:pointer;
+    box-shadow:0 3px 0 var(--oro); }
+  .opcion span { font:500 15px 'Barlow',sans-serif; text-transform:none; letter-spacing:0; color:var(--gris); }
+  .opcion:active { transform:translateY(2px); box-shadow:0 1px 0 var(--oro); }
+  .campo { width:100%; font:500 19px 'Barlow',sans-serif; padding:15px 16px; border-radius:12px; border:2px solid var(--oro); background:var(--papel); color:var(--tinta); }
+  .boton { width:100%; border:0; border-radius:14px; padding:16px; background:var(--oro); color:var(--tinta);
+    font:800 22px 'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.6px; cursor:pointer; }
+  .boton.claro { background:transparent; color:#FFF6E5; border:1.5px solid rgba(255,246,229,.6); font-size:18px; padding:12px; }
+  .aviso { background:rgba(0,0,0,.18); border-radius:12px; padding:12px 14px; font-size:16px; line-height:1.45; color:#FFF6E5; }
+  .aviso b { color:#FFE3A6; }
+  .error { color:#FFE3A6; font-weight:700; text-align:center; min-height:20px; }
+
+  /* La app */
+  #marco { position:fixed; inset:0; width:100%; height:100%; border:0; background:var(--crema); }
+</style>
+</head>
+<body>
+
+<div class="portada cargando" id="portada">
+  <img src="logo.png" alt="La Granja de Emma">
+  <div class="marca">La Granja de Emma</div>
+  <div class="linea"></div>
+  <div class="sub" id="sub">Cargando…</div>
+  <div class="config" id="config" hidden></div>
+</div>
+
+<iframe id="marco" title="La Granja de Emma" hidden allow="clipboard-write"></iframe>
+
+<script>
+const CLAVE_LS = 'granjaEmmaApp';
+const $ = id => document.getElementById(id);
+const portada = $('portada'), sub = $('sub'), config = $('config'), marco = $('marco');
+let instalar = null;     // evento para instalar la app (Android)
+let base = null;         // link del Apps Script, solo mientras se configura
+
+function leer() { try { return JSON.parse(localStorage.getItem(CLAVE_LS)); } catch (e) { return null; } }
+function guardar(c) { try { localStorage.setItem(CLAVE_LS, JSON.stringify(c)); } catch (e) {} }
+function borrar() { try { localStorage.removeItem(CLAVE_LS); } catch (e) {} }
+const esApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const valido = u => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/(exec|dev)$/.test(u);
+
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalar = e; if (!config.hidden && $('btnInstalar')) $('btnInstalar').hidden = false; });
+
+/* ---------- Arranque ---------- */
+function iniciar() {
+  const h = location.hash;
+  if (h === '#reset') { borrar(); history.replaceState(null, '', location.pathname); }
+  else if (h.startsWith('#c=')) {
+    try {
+      const u = atob(h.slice(3).replace(/-/g, '+').replace(/_/g, '/'));
+      if (valido(u)) base = u;
+    } catch (e) {}
+    history.replaceState(null, '', location.pathname);
+  }
+  const c = leer();
+  if (base) return elegir();
+  if (c && c.url) { if (!esApp() && !c.listo) return pasoInstalar(c); return abrir(c.url); }
+  return sinConfig();
+}
+
+/* ---------- Configuración del celu ---------- */
+function mostrarConfig(texto, html) {
+  portada.classList.remove('cargando', 'fuera');
+  marco.hidden = true;
+  sub.textContent = texto;
+  config.innerHTML = html;
+  config.hidden = false;
+}
+
+function sinConfig() {
+  mostrarConfig('Este celular todavía no está configurado',
+    '<div class="aviso">Abrí desde este celular el <b>link de configuración</b> que te mandó Fede.</div>');
+}
+
+function elegir() {
+  mostrarConfig('¿Qué es este celular?',
+    '<button class="opcion" onclick="ponerLocal(\'G1\')">Granja 1 <span>Local</span></button>' +
+    '<button class="opcion" onclick="ponerLocal(\'G2\')">Granja 2 <span>Local</span></button>' +
+    '<button class="opcion" onclick="pedirClave()">Fede <span>Panel</span></button>');
+}
+
+function ponerLocal(l) {
+  const c = { url: base + '?local=' + l, nombre: l === 'G1' ? 'Granja 1' : 'Granja 2' };
+  guardar(c); base = null; pasoInstalar(c);
+}
+
+function pedirClave() {
+  mostrarConfig('Tu clave del panel',
+    '<input class="campo" id="clave" type="password" autocomplete="current-password" placeholder="Clave">' +
+    '<div class="error" id="err"></div>' +
+    '<button class="boton" onclick="ponerFede()">Entrar</button>' +
+    '<button class="boton claro" onclick="elegir()">← Volver</button>');
+  setTimeout(() => $('clave').focus(), 50);
+}
+
+function ponerFede() {
+  const k = $('clave').value.trim();
+  if (!k) { $('err').textContent = 'Escribí la clave.'; return; }
+  const c = { url: base + '?vista=panel&clave=' + encodeURIComponent(k), nombre: 'Fede' };
+  guardar(c); base = null; pasoInstalar(c);
+}
+
+function pasoInstalar(c) {
+  if (esApp()) return abrir(c.url);
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const como = ios
+    ? 'Tocá <b>Compartir</b> (el cuadradito con la flecha) y después <b>Agregar a inicio</b>.'
+    : 'Tocá los <b>tres puntitos ⋮</b> de arriba y después <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.';
+  mostrarConfig('Listo: este celular es ' + c.nombre,
+    '<button class="boton" id="btnInstalar" onclick="instalarApp()"' + (instalar ? '' : ' hidden') + '>Instalar la app</button>' +
+    '<div class="aviso">Para tenerla como app: ' + como + '</div>' +
+    '<button class="boton claro" onclick="usarAca()">Usarla en el navegador</button>');
+}
+
+async function instalarApp() {
+  if (!instalar) return;
+  instalar.prompt();
+  const r = await instalar.userChoice;
+  instalar = null;
+  if (r && r.outcome === 'accepted') mostrarConfig('¡Instalada!', '<div class="aviso">Ya podés cerrar esto y abrir <b>La Granja</b> desde la pantalla del celu.</div>');
+}
+
+function usarAca() { const c = leer(); if (c) { c.listo = true; guardar(c); abrir(c.url); } }
+
+/* ---------- La app ---------- */
+let base0 = '';
+function abrir(url) {
+  base0 = url.split('?')[0];
+  config.hidden = true;
+  portada.classList.add('cargando');
+  portada.classList.remove('fuera');
+  sub.textContent = 'Cargando…';
+  if (!navigator.onLine) return sinInternet(url);
+  marco.hidden = false;
+  marco.onload = () => setTimeout(() => portada.classList.add('fuera'), 400);
+  marco.src = url;
+}
+
+function sinInternet(url) {
+  mostrarConfig('Sin conexión a internet',
+    '<div class="aviso">La app necesita internet para ver y cargar los datos.</div>' +
+    '<button class="boton" onclick="abrir(\'' + url.replace(/'/g, "\\'") + '\')">Reintentar</button>');
+}
+addEventListener('online', () => { if (!config.hidden && sub.textContent.startsWith('Sin conexión')) { const c = leer(); if (c) abrir(c.url); } });
+
+// La app de Google avisa cuando quiere ir a otra pantalla (cierre, precios, arrollados…)
+addEventListener('message', e => {
+  const d = e.data;
+  if (!d || typeof d.granjaIr !== 'string') return;
+  if (!base0 || d.granjaIr.split('?')[0] !== base0) return;
+  portada.classList.add('cargando'); portada.classList.remove('fuera'); sub.textContent = 'Cargando…';
+  marco.src = d.granjaIr;
+});
+
+// Le avisa a la app de Google que está adentro de la app instalada
+function avisar(w, n) {
+  try { w.postMessage({ granjaShell: 1 }, '*'); } catch (e) {}
+  if (n > 4) return;
+  try { for (let i = 0; i < w.frames.length; i++) avisar(w.frames[i], n + 1); } catch (e) {}
+}
+setInterval(() => { if (!marco.hidden && marco.contentWindow) avisar(marco.contentWindow, 0); }, 800);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+iniciar();
+</script>
+</body>
+</html>

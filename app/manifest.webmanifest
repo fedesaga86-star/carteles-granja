@@ -1,0 +1,17 @@
+{
+  "name": "La Granja de Emma",
+  "short_name": "La Granja",
+  "description": "Cierre de caja, precios y pedidos de La Granja de Emma",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#B3141B",
+  "theme_color": "#B3141B",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
