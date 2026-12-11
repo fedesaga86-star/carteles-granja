@@ -169,8 +169,18 @@ function abrir(url) {
   sub.textContent = 'Cargando…';
   if (!navigator.onLine) return sinInternet(url);
   marco.hidden = false;
-  marco.onload = () => setTimeout(() => portada.classList.add('fuera'), 400);
+  esperar(url);
   marco.src = url;
+}
+
+// Si la app de Google no responde adentro de la app (pasa en algunos celulares),
+// se abre directo, sin marco.
+let reloj = null, vivo = false;
+function esperar(url) {
+  const directo = () => { if (vivo) return; sub.textContent = 'Abriendo…'; location.replace(url); };
+  vivo = false; clearTimeout(reloj);
+  reloj = setTimeout(directo, 20000);
+  marco.onload = () => { clearTimeout(reloj); reloj = setTimeout(directo, 7000); };
 }
 
 function sinInternet(url) {
@@ -183,9 +193,11 @@ addEventListener('online', () => { if (!config.hidden && sub.textContent.startsW
 // La app de Google avisa cuando quiere ir a otra pantalla (cierre, precios, arrollados…)
 addEventListener('message', e => {
   const d = e.data;
+  if (d && d.granjaHola) { vivo = true; clearTimeout(reloj); setTimeout(() => portada.classList.add('fuera'), 250); return; }
   if (!d || typeof d.granjaIr !== 'string') return;
   if (!base0 || d.granjaIr.split('?')[0] !== base0) return;
   portada.classList.add('cargando'); portada.classList.remove('fuera'); sub.textContent = 'Cargando…';
+  esperar(d.granjaIr);
   marco.src = d.granjaIr;
 });
 
