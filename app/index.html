@@ -209,7 +209,7 @@ function avisar(w, n) {
 }
 setInterval(() => { if (!marco.hidden && marco.contentWindow) avisar(marco.contentWindow, 0); }, 800);
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 iniciar();
 </script>
 </body>
