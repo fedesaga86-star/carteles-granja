@@ -89,6 +89,14 @@ function iniciar() {
     } catch (e) {}
     history.replaceState(null, '', location.pathname);
   }
+  else if (h.startsWith('#p=')) {
+    // Link directo para el celu de Fede (ya trae el panel)
+    try {
+      const u = atob(h.slice(3).replace(/-/g, '+').replace(/_/g, '/'));
+      if (valido(u.split('?')[0]) && u.includes('vista=panel')) guardar({ url: u, nombre: 'Fede' });
+    } catch (e) {}
+    history.replaceState(null, '', location.pathname);
+  }
   const c = leer();
   if (base) return elegir();
   if (c && c.url) { if (!esApp() && !c.listo) return pasoInstalar(c); return abrir(c.url); }
