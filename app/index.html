@@ -122,8 +122,9 @@ function ponerLocal(l) {
 }
 
 function pedirClave() {
-  mostrarConfig('Tu clave del panel',
-    '<input class="campo" id="clave" type="password" autocomplete="current-password" placeholder="Clave">' +
+  mostrarConfig('Tu panel',
+    '<div class="aviso">Pegá el <b>link de tu panel</b> (el que usás hoy para ver las ventas). También sirve escribir solo la clave.</div>' +
+    '<input class="campo" id="clave" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Link del panel o clave">' +
     '<div class="error" id="err"></div>' +
     '<button class="boton" onclick="ponerFede()">Entrar</button>' +
     '<button class="boton claro" onclick="elegir()">← Volver</button>');
@@ -131,8 +132,9 @@ function pedirClave() {
 }
 
 function ponerFede() {
-  const k = $('clave').value.trim();
-  if (!k) { $('err').textContent = 'Escribí la clave.'; return; }
+  let k = $('clave').value.trim();
+  if (k.includes('clave=')) { try { k = new URL(k).searchParams.get('clave') || ''; } catch (e) { k = (k.split('clave=')[1] || '').split('&')[0]; try { k = decodeURIComponent(k); } catch (x) {} } }
+  if (!k) { $('err').textContent = 'Pegá el link del panel o escribí la clave.'; return; }
   const c = { url: base + '?vista=panel&clave=' + encodeURIComponent(k), nombre: 'Fede' };
   guardar(c); base = null; pasoInstalar(c);
 }
